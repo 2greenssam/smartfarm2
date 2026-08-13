@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>스마트팜 만들기 : 미래 농장 수호대</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Gaegu & Noto Sans KR -->
+    <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Tone.js for Web Audio sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe 0%, #f0fdf4 50%, #fef3c7 100%);
+            color: #1e293b;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        .font-gaegu {
+            font-family: 'Gaegu', cursive;
+        }
+        .farm-card {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 4px solid #10b981;
+            box-shadow: 0 12px 28px -5px rgba(16, 185, 129, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+            border-radius: 1.75rem;
+        }
+        .farm-btn {
+            border-bottom: 4px solid rgba(0, 0, 0, 0.2);
+            transition: all 0.1s ease;
+        }
+        .farm-btn:active {
+            transform: translateY(3px);
+            border-bottom-width: 1px;
+        }
+        .animate-bounce-slow {
+            animation: bounce 2.2s infinite;
+        }
+        /* Virtual Joystick Styles */
+        .joystick-base {
+            width: 100px;
+            height: 100px;
+            background: rgba(241, 245, 249, 0.9);
+            border: 4px solid #38bdf8;
+            border-radius: 50%;
+            position: relative;
+            touch-action: none;
+            box-shadow: inset 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .joystick-stick {
+            width: 44px;
+            height: 44px;
+            background: radial-gradient(circle, #38bdf8 0%, #0284c7 100%);
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+            pointer-events: none;
+        }
+        canvas {
+            display: block;
+            border-radius: 1.2rem;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between items-center p-3 md:p-5 text-slate-800">
+
+    <!-- Top Header HUD -->
+    <header class="w-full max-w-5xl farm-card p-3 md:p-4 mb-3 bg-white/95 border-emerald-500 flex flex-wrap justify-between items-center gap-3">
+        <div class="flex items-center gap-3">
+            <div class="w-11 h-11 md:w-13 md:h-13 bg-emerald-400 rounded-2xl flex items-center justify-center text-white text-2xl shadow-md transform -rotate-3 border-2 border-emerald-500">
+                🌱
+            </div>
+            <div>
+                <h1 class="font-gaegu text-2xl md:text-3xl font-bold text-emerald-800 leading-none">스마트팜 만들기</h1>
+                <p class="text-xs text-emerald-600 font-bold">🌱 귀여운 미래 농장 수호대</p>
+            </div>
+        </div>
+
+        <!-- Dashboard Meters -->
+        <div class="flex gap-2 md:gap-3 text-xs md:text-sm font-bold">
+            <div class="bg-amber-100/80 px-3 py-1.5 rounded-2xl border-2 border-amber-300 flex items-center gap-1.5 text-amber-900">
+                <span>👨‍🌾 절약 노동력: <span id="hud-labor" class="text-amber-600 font-black">0%</span></span>
+            </div>
+            <div class="bg-emerald-100/80 px-3 py-1.5 rounded-2xl border-2 border-emerald-300 flex items-center gap-1.5 text-emerald-900">
+                <span>🌍 환경 보존: <span id="hud-eco" class="text-emerald-600 font-black">100점</span></span>
+            </div>
+            <div class="bg-rose-100/80 px-3 py-1.5 rounded-2xl border-2 border-rose-300 flex items-center gap-1.5 text-rose-900">
+                <span>🍎 작물 체력: <span id="hud-quality" class="text-rose-600 font-black">100%</span></span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main id="game-container" class="w-full max-w-5xl flex-1 flex flex-col items-center justify-center relative">
+
+        <!-- VIEW 0: Start Screen -->
+        <div id="view-start" class="w-full farm-card p-6 md:p-10 text-center flex flex-col items-center bg-white my-auto border-emerald-500 shadow-xl">
+            <div class="w-24 h-24 bg-emerald-100 rounded-3xl flex items-center justify-center mb-4 text-emerald-600 text-5xl animate-bounce-slow border-4 border-emerald-300 shadow-inner">
+                🤖
+            </div>
+            <h2 class="font-gaegu text-4xl md:text-5xl font-bold text-emerald-800 mb-2">스마트팜 만들기에 오신 것을 환영합니다!</h2>
+            <p class="text-slate-600 max-w-2xl mb-6 text-sm md:text-base leading-relaxed font-medium">
+                스마트폰 원격 환경 제어, 8가지 대표 작물 농장의 정밀 드론 진단, 실시간 AI 디펜스를 활용하여 
+                지속 가능한 미래 스마트팜을 완성해보세요!
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 w-full max-w-3xl mb-8 text-left text-xs md:text-sm">
+                <div class="p-4 bg-emerald-50 rounded-2xl border-2 border-emerald-200">
+                    <span class="font-bold text-emerald-800 block mb-1">📱 1단계: 스마트 온실 (15개 위기)</span>
+                    갑작스러운 기후 변동 위기에 스마트폰 앱으로 원격 자동 환경 유지하기!
+                </div>
+                <div class="p-4 bg-sky-50 rounded-2xl border-2 border-sky-200">
+                    <span class="font-bold text-sky-800 block mb-1">🎯 2단계: 정밀 농업 (8개 농장 구역)</span>
+                    딸기, 오렌지, 포도 등 8개 특색 농장에 맞춤형 드론 처방하기!
+                </div>
+                <div class="p-4 bg-amber-50 rounded-2xl border-2 border-amber-200">
+                    <span class="font-bold text-amber-800 block mb-1">🛡️ 3단계: 타임어택 디펜스</span>
+                    제한시간 동안 조이스틱 드론을 조종해 우박과 병충해를 차단하고 고득점 노리기!
+                </div>
+            </div>
+
+            <button onclick="startGame()" class="farm-btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xl px-10 py-4 rounded-2xl flex items-center gap-3 shadow-lg transform hover:-translate-y-0.5">
+                <span>🚀 스마트팜 만들기 시작하기</span>
+            </button>
+        </div>
+
+        <!-- VIEW 1: Stage 1 Smart Greenhouse -->
+        <div id="view-stage1" class="w-full farm-card p-4 md:p-6 bg-white hidden flex-col border-emerald-500">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b-2 border-emerald-100">
+                <div>
+                    <span class="bg-emerald-100 text-emerald-800 border-2 border-emerald-300 text-xs font-bold px-3 py-1 rounded-full">STAGE 1</span>
+                    <h2 class="font-gaegu text-2xl md:text-3xl font-bold text-emerald-800">스마트 온실 원격 제어 (총 15개 기후 위기)</h2>
+                </div>
+                <div class="text-right text-xs md:text-sm font-bold">
+                    <span class="text-slate-500">해결 미션:</span>
+                    <span id="st1-progress" class="font-black text-emerald-600 text-xl ml-1">0 / 15</span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Greenhouse Canvas Viewport -->
+                <div class="md:col-span-2 relative h-72 md:h-96 bg-slate-900 rounded-2xl border-4 border-emerald-400 overflow-hidden shadow-inner">
+                    <canvas id="canvas-stage1"></canvas>
+                    
+                    <div id="weather-alert" class="absolute bottom-3 left-1/2 transform -translate-x-1/2 bg-amber-400 text-slate-900 font-extrabold px-4 py-2 rounded-2xl text-xs md:text-sm shadow-lg flex items-center gap-2 border-2 border-white">
+                        <span>⚠️</span>
+                        <span id="weather-alert-text">센서 감지 대기 중...</span>
+                    </div>
+                </div>
+
+                <!-- Remote App Control Panel -->
+                <div class="bg-slate-800 text-white p-4 rounded-2xl border-2 border-slate-700 flex flex-col justify-between shadow-md">
+                    <div>
+                        <div class="flex justify-between items-center mb-3 pb-2 border-b border-slate-700">
+                            <span class="text-xs text-emerald-400 font-bold"><i class="fa-solid fa-mobile-screen mr-1"></i> 스마트폰 원격 제어</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        </div>
+                        <p class="text-xs text-slate-300 mb-3 font-medium">온실 센서 알림을 확인하고 단 한 가지 문제가 발생한 항목의 원격 장치를 가동하세요!</p>
+                        
+                        <div class="space-y-2">
+                            <button onclick="st1Act('fan')" class="w-full farm-btn bg-slate-700 hover:bg-slate-600 text-cyan-300 font-bold py-3 px-3 rounded-xl text-xs md:text-sm text-left flex items-center justify-between border-2 border-cyan-500/40">
+                                <span>🌀 [자동 환기팬 & 차광막] (온도 낮춤)</span>
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                            <button onclick="st1Act('heater')" class="w-full farm-btn bg-slate-700 hover:bg-slate-600 text-rose-300 font-bold py-3 px-3 rounded-xl text-xs md:text-sm text-left flex items-center justify-between border-2 border-rose-500/40">
+                                <span>🔥 [스마트 온도 히터] (온도 높임)</span>
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                            <button onclick="st1Act('dehumidifier')" class="w-full farm-btn bg-slate-700 hover:bg-slate-600 text-amber-300 font-bold py-3 px-3 rounded-xl text-xs md:text-sm text-left flex items-center justify-between border-2 border-amber-500/40">
+                                <span>💨 [자동 순환 제습기] (습도 낮춤)</span>
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                            <button onclick="st1Act('light')" class="w-full farm-btn bg-slate-700 hover:bg-slate-600 text-yellow-300 font-bold py-3 px-3 rounded-xl text-xs md:text-sm text-left flex items-center justify-between border-2 border-yellow-500/40">
+                                <span>💡 [LED 생장 조명] (일조량 보충)</span>
+                                <i class="fa-solid fa-chevron-right text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 p-2.5 bg-slate-900 rounded-xl text-[11px] text-emerald-300 border border-emerald-800 leading-relaxed">
+                        💡 <b>학습 핵심:</b> 스마트팜 센서는 온실 환경을 실시간 모니터링하여 문제 발생 시 정확한 장치만 제어합니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 2: Stage 2 Precision Drone Scan Canvas -->
+        <div id="view-stage2" class="w-full farm-card p-4 md:p-6 bg-white hidden flex-col border-sky-500">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b-2 border-sky-100">
+                <div>
+                    <span id="st2-phase-badge" class="bg-sky-100 text-sky-800 border-2 border-sky-300 text-xs font-bold px-3 py-1 rounded-full">STAGE 2 - PHASE 1 (8개 구역 단일 진단)</span>
+                    <h2 class="font-gaegu text-2xl md:text-3xl font-bold text-sky-800">정밀 농업 8개 특색 농장 드론 진단</h2>
+                </div>
+                <div class="text-right text-xs md:text-sm font-bold">
+                    <span class="text-slate-500">진단 완료 구역:</span>
+                    <span id="st2-progress" class="font-black text-sky-600 text-xl ml-1">0 / 8</span>
+                </div>
+            </div>
+
+            <p id="st2-subtitle" class="text-xs md:text-sm text-slate-600 mb-3 font-medium">
+                🍓 딸기, 🍊 오렌지, 🍇 포도 등 8개 구역 농장을 드론으로 스캔하여 단일 문제를 처방하세요.
+            </p>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <!-- Precision Map Canvas Viewport (8 Plots Grid) -->
+                <div class="md:col-span-2 relative h-72 md:h-96 bg-slate-900 rounded-2xl border-4 border-sky-400 overflow-hidden shadow-inner">
+                    <canvas id="canvas-stage2"></canvas>
+                </div>
+
+                <!-- Precision Drone Action Panel -->
+                <div class="bg-slate-800 text-white p-4 rounded-2xl border-2 border-slate-700 flex flex-col justify-between shadow-md">
+                    <div>
+                        <h3 class="font-bold text-sm text-sky-300 mb-2 flex items-center gap-2">
+                            🛸 정밀 처방 컨트롤러
+                        </h3>
+
+                        <div id="st2-target-info" class="p-3 bg-slate-900 rounded-xl border border-slate-700 text-xs space-y-1.5 mb-3 min-h-[90px]">
+                            <p class="text-slate-400 italic">토양 구역을 클릭하여 드론 스캔을 시작하세요.</p>
+                        </div>
+
+                        <div class="space-y-2">
+                            <button id="btn-st2-water" onclick="applySt2Action('water')" disabled class="w-full farm-btn bg-sky-600 disabled:opacity-30 hover:bg-sky-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs md:text-sm flex items-center justify-between">
+                                <span>💧 정밀 물 분사</span>
+                                <span id="st2-check-water" class="text-xs hidden">✓ 선택됨</span>
+                            </button>
+                            <button id="btn-st2-fertilizer" onclick="applySt2Action('fertilizer')" disabled class="w-full farm-btn bg-emerald-600 disabled:opacity-30 hover:bg-emerald-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs md:text-sm flex items-center justify-between">
+                                <span>🧪 정밀 영양 비료</span>
+                                <span id="st2-check-fertilizer" class="text-xs hidden">✓ 선택됨</span>
+                            </button>
+                            <button id="btn-st2-pest" onclick="applySt2Action('pest')" disabled class="w-full farm-btn bg-purple-600 disabled:opacity-30 hover:bg-purple-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs md:text-sm flex items-center justify-between">
+                                <span>🛡️ 친환경 방제 소독</span>
+                                <span id="st2-check-pest" class="text-xs hidden">✓ 선택됨</span>
+                            </button>
+                            <button id="btn-st2-pass" onclick="applySt2Action('none')" disabled class="w-full farm-btn bg-slate-600 disabled:opacity-30 hover:bg-slate-500 text-white font-bold py-2.5 px-3 rounded-xl text-xs md:text-sm flex items-center justify-center">
+                                ✨ 정상 구역 (처방 불필요)
+                            </button>
+                        </div>
+
+                        <button id="btn-st2-submit" onclick="submitSt2Patch()" disabled class="mt-3 w-full farm-btn bg-amber-400 hover:bg-amber-500 disabled:opacity-30 text-slate-950 font-bold py-2.5 px-3 rounded-xl text-xs md:text-sm flex items-center justify-center gap-2">
+                            🚀 복합 처방 완료 및 전송
+                        </button>
+                    </div>
+
+                    <div class="mt-2 p-2.5 bg-slate-900 rounded-xl text-[11px] text-sky-300 border border-sky-800 leading-relaxed">
+                        💡 <b>학습 핵심:</b> 각 농장 작물(딸기, 벼, 당근 등)의 요구 특성에 맞춰 정밀하게 자원을 공급합니다.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- VIEW 3: Stage 3 AI Drone Joystick Real-time Defense -->
+        <div id="view-stage3" class="w-full farm-card p-4 md:p-5 bg-white hidden flex-col border-amber-500">
+            <div class="flex justify-between items-center mb-3 pb-2 border-b-2 border-amber-100">
+                <div>
+                    <span class="bg-amber-100 text-amber-800 border-2 border-amber-300 text-xs font-bold px-3 py-1 rounded-full">STAGE 3</span>
+                    <h2 class="font-gaegu text-2xl md:text-3xl font-bold text-amber-800">실시간 타임어택 드론 디펜스</h2>
+                </div>
+                <div class="flex items-center gap-4 text-xs md:text-sm font-bold">
+                    <div class="text-right">
+                        <span class="text-slate-500">⏱️ 남은 시간:</span>
+                        <span id="st3-timer" class="font-black text-rose-600 text-xl ml-1">30초</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-slate-500">🛡️ 차단 점수:</span>
+                        <span id="st3-score" class="font-black text-amber-600 text-xl ml-1">0점</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Drone Flight Arena Viewport -->
+            <div class="relative w-full h-80 md:h-96 rounded-2xl border-4 border-amber-400 overflow-hidden mb-3 shadow-inner">
+                <canvas id="canvas-stage3"></canvas>
+
+                <!-- On-Screen Instructions -->
+                <div class="absolute top-3 right-3 bg-white/90 text-slate-800 px-3 py-2 rounded-2xl text-[11px] space-y-0.5 border-2 border-amber-300 shadow-md backdrop-blur-sm pointer-events-none font-bold">
+                    <div>🎮 <b>조종:</b> 조이스틱 드래그 또는 키보드 (WASD / 방향키)</div>
+                    <div>🛡️ <b>우박 방어:</b> 떨어진 우박 길목을 드론 쉴드로 차단!</div>
+                    <div>⚡ <b>해충 퇴치:</b> 해충 부근에서 [친환경 펄스] 클릭 or Space!</div>
+                </div>
+            </div>
+
+            <!-- Controller Bar -->
+            <div class="flex items-center justify-between bg-slate-800 p-3 rounded-2xl border-2 border-slate-700 gap-3 text-white">
+                <div class="flex items-center gap-3">
+                    <div id="joystick-container" class="joystick-base cursor-grab active:cursor-grabbing flex-shrink-0">
+                        <div id="joystick-stick" class="joystick-stick"></div>
+                    </div>
+                    <div class="text-xs text-slate-300 hidden sm:block font-medium">
+                        <span class="font-bold text-emerald-400 block mb-0.5">🎮 AI 실시간 드론 컨트롤러</span>
+                        조이스틱을 드래그하여 부드럽게 이동하세요.<br>우박을 막고 해충 부근에서 펄스를 발사하세요!
+                    </div>
+                </div>
+
+                <button id="btn-pulse" onclick="triggerPulseAction()" class="farm-btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold px-6 py-4 rounded-2xl text-xs md:text-sm flex items-center gap-2 flex-shrink-0 shadow-md">
+                    <span class="text-xl">⚡</span>
+                    <span>친환경 펄스 발사 (Space)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- VIEW 4: Final Summary / Report Screen -->
+        <div id="view-result" class="w-full farm-card p-6 md:p-8 bg-white hidden flex-col items-center text-center my-auto border-emerald-500 shadow-2xl">
+            <div class="w-20 h-20 bg-amber-100 rounded-3xl flex items-center justify-center text-amber-500 text-4xl mb-3 border-4 border-amber-300 animate-bounce">
+                🏆
+            </div>
+
+            <h2 class="font-gaegu text-4xl md:text-5xl font-bold text-emerald-800 mb-1">미래 디지털 농업 전문가 인증!</h2>
+            <p class="text-slate-500 text-sm mb-6 font-medium">디지털 기반 스마트팜 만들기 모든 과정을 완수하셨습니다.</p>
+
+            <div class="w-full max-w-xl bg-slate-50 p-5 rounded-2xl border-2 border-slate-200 text-left mb-6 space-y-3 shadow-inner">
+                <h3 class="font-bold text-emerald-800 text-base border-b-2 border-slate-200 pb-2 flex justify-between items-center">
+                    <span>📊 스마트팜 만들기 성과 리포트</span>
+                    <span id="res-grade" class="text-emerald-700 text-xs bg-emerald-100 px-3 py-1 rounded-full font-black border-2 border-emerald-300">최고 등급: S+</span>
+                </h3>
+
+                <div class="grid grid-cols-2 gap-3 text-xs md:text-sm font-bold">
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-slate-500 block text-xs">절약된 노동력</span>
+                        <span id="res-labor" class="text-lg font-black text-amber-600">85% 절감</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-slate-500 block text-xs">자원 효율성</span>
+                        <span id="res-resource" class="text-lg font-black text-sky-600">45% 절약</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-slate-500 block text-xs">생산량 & 작물 품질</span>
+                        <span id="res-quality" class="text-lg font-black text-emerald-600">최고 품질 100%</span>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
+                        <span class="text-slate-500 block text-xs">최종 디펜스 방어 점수</span>
+                        <span id="res-eco" class="text-lg font-black text-teal-600">100점</span>
+                    </div>
+                </div>
+
+                <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200 text-xs text-emerald-900 leading-relaxed font-medium">
+                    <strong class="text-emerald-800 block mb-1">💡 이것만은 꼭 기억해요!</strong>
+                    디지털 기반 농업은 <b>노동력을 줄이고</b>, 이상 기후와 병충해에 <b>효과적으로 대처</b>하여 
+                    품질을 높이는 지속 가능한 미래 핵심 산업입니다!
+                </div>
+            </div>
+
+            <button onclick="restartGame()" class="farm-btn bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-lg px-8 py-3 rounded-2xl flex items-center gap-2 shadow-lg">
+                🔄 다시 플레이하기
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Modal Popup -->
+    <div id="custom-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="farm-card bg-white p-6 max-w-sm w-full text-center space-y-4 border-emerald-500 shadow-2xl">
+            <div id="modal-icon" class="text-4xl text-emerald-500"></div>
+            <h3 id="modal-title" class="font-gaegu text-3xl font-bold text-slate-800"></h3>
+            <p id="modal-msg" class="text-xs md:text-sm text-slate-600 leading-relaxed font-medium"></p>
+            <button onclick="closeModal()" class="farm-btn bg-emerald-500 text-white font-bold w-full py-2.5 rounded-xl text-sm">확인</button>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="w-full max-w-5xl text-center text-xs text-slate-500 font-medium py-2">
+        디지털 기반 미래 농장 체험 학습 콘텐츠 | 스마트팜 만들기
+    </footer>
+
+    <script>
+        let gameState = {
+            laborSaved: 0,
+            ecoScore: 100,
+            cropQuality: 100,
+            stage: 0
+        };
+
+        // STAGE 2 cute 8 farm concepts definition
+        const ST2_FARM_CONCEPTS = [
+            { name: '딸기 농장', icon: '🍓', color: '#fda4af', bgDark: '#881337', strokeColor: '#f43f5e', textColor: '#881337' },
+            { name: '오렌지 농장', icon: '🍊', color: '#fed7aa', bgDark: '#7c2d12', strokeColor: '#fb923c', textColor: '#7c2d12' },
+            { name: '포도 농장', icon: '🍇', color: '#e9d5ff', bgDark: '#581c87', strokeColor: '#c084fc', textColor: '#581c87' },
+            { name: '벼 농장', icon: '🌾', color: '#fef08a', bgDark: '#713f12', strokeColor: '#facc15', textColor: '#713f12' },
+            { name: '토마토 농장', icon: '🍅', color: '#fecdd3', bgDark: '#9f1239', strokeColor: '#fb7185', textColor: '#9f1239' },
+            { name: '블루베리 농장', icon: '🫐', color: '#c7d2fe', bgDark: '#1e1b4b', strokeColor: '#818cf8', textColor: '#1e1b4b' },
+            { name: '당근 농장', icon: '🥕', color: '#ffedd5', bgDark: '#7c2d12', strokeColor: '#f97316', textColor: '#7c2d12' },
+            { name: '수박 농장', icon: '🍉', color: '#a7f3d0', bgDark: '#064e3b', strokeColor: '#34d399', textColor: '#064e3b' }
+        ];
+
+        // Tone.js Sound System
+        function playSound(type) {
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth().toDestination();
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "8n");
+                } else if (type === 'success') {
+                    const poly = new Tone.PolySynth().toDestination();
+                    poly.triggerAttackRelease(["C5", "E5", "G5"], "8n");
+                } else if (type === 'warning') {
+                    synth.triggerAttackRelease("A3", "8n");
+                } else if (type === 'pulse') {
+                    const mono = new Tone.MonoSynth({
+                        oscillator: { type: "sawtooth" },
+                        envelope: { attack: 0.01, decay: 0.15, sustain: 0, release: 0.1 }
+                    }).toDestination();
+                    mono.triggerAttackRelease("E4", "8n");
+                } else if (type === 'block') {
+                    synth.triggerAttackRelease("G5", "16n");
+                }
+            } catch (e) {}
+        }
+
+        function showModal(title, msg, iconClass = 'fa-solid fa-circle-info', callback = null) {
+            document.getElementById('modal-title').innerText = title;
+            document.getElementById('modal-msg').innerText = msg;
+            document.getElementById('modal-icon').innerHTML = `<i class="${iconClass}"></i>`;
+            document.getElementById('custom-modal').classList.remove('hidden');
+            window.modalCallback = callback;
+        }
+
+        function closeModal() {
+            document.getElementById('custom-modal').classList.add('hidden');
+            if (window.modalCallback) {
+                window.modalCallback();
+                window.modalCallback = null;
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('hud-labor').innerText = gameState.laborSaved + '%';
+            document.getElementById('hud-eco').innerText = gameState.ecoScore + '점';
+            document.getElementById('hud-quality').innerText = gameState.cropQuality + '%';
+        }
+
+        function switchView(viewId) {
+            const views = ['view-start', 'view-stage1', 'view-stage2', 'view-stage3', 'view-result'];
+            views.forEach(v => {
+                const el = document.getElementById(v);
+                if (v === viewId) {
+                    el.classList.remove('hidden');
+                    el.classList.add('flex');
+                } else {
+                    el.classList.add('hidden');
+                    el.classList.remove('flex');
+                }
+            });
+        }
+
+        function startGame() {
+            playSound('success');
+            gameState = { laborSaved: 0, ecoScore: 100, cropQuality: 100, stage: 1 };
+            updateHUD();
+            switchView('view-stage1');
+            initStage1();
+        }
+
+        // STAGE 1: Canvas Greenhouse (15 Crises - Exactly 1 variable error at a time)
+        let st1Data = {
+            step: 0,
+            totalCrises: 15,
+            targetAction: '',
+            currentCrisis: null,
+            canvas: null,
+            ctx: null,
+            animId: null,
+            temp: 22,
+            humidity: 50,
+            light: 'normal'
+        };
+
+        const st1PossibleCrises = [
+            { type: 'heatwave', title: '🔥 폭염 경보! 온실 내부 온도가 고온으로 상승했습니다 (38°C)', action: 'fan', temp: 38, hum: 50, light: 'normal' },
+            { type: 'cold', title: '❄️ 한파 경보! 온실 내부 온도가 저온으로 떨어졌습니다 (5°C)', action: 'heater', temp: 5, hum: 50, light: 'normal' },
+            { type: 'rain', title: '🌧️ 습도 경고! 온실 내부 습도가 급증했습니다 (90%)', action: 'dehumidifier', temp: 22, hum: 90, light: 'normal' },
+            { type: 'dark', title: '☁️ 일조량 부족! 먹구름으로 해가 가려졌습니다', action: 'light', temp: 22, hum: 50, light: 'dark' }
+        ];
+
+        function initStage1() {
+            st1Data.step = 0;
+            st1Data.canvas = document.getElementById('canvas-stage1');
+            st1Data.ctx = st1Data.canvas.getContext('2d');
+            
+            const rect = st1Data.canvas.parentElement.getBoundingClientRect();
+            st1Data.canvas.width = rect.width;
+            st1Data.canvas.height = rect.height;
+
+            if (st1Data.animId) cancelAnimationFrame(st1Data.animId);
+            renderStage1Canvas();
+
+            nextSt1Crisis();
+        }
+
+        function nextSt1Crisis() {
+            if (st1Data.step >= st1Data.totalCrises) {
+                playSound('success');
+                gameState.laborSaved += 30;
+                updateHUD();
+                showModal('🎉 Stage 1 완수!', '15가지 기후 변동 위기를 스마트폰 원격 제어로 완벽히 제어했습니다!', 'fa-solid fa-house-circle-check text-emerald-500', () => {
+                    switchView('view-stage2');
+                    initStage2();
+                });
+                return;
+            }
+
+            const randIdx = Math.floor(Math.random() * st1PossibleCrises.length);
+            st1Data.currentCrisis = st1PossibleCrises[randIdx];
+            st1Data.targetAction = st1Data.currentCrisis.action;
+            st1Data.temp = st1Data.currentCrisis.temp;
+            st1Data.humidity = st1Data.currentCrisis.hum;
+            st1Data.light = st1Data.currentCrisis.light;
+
+            document.getElementById('weather-alert-text').innerText = `[${st1Data.step + 1}/15] ${st1Data.currentCrisis.title}`;
+            document.getElementById('st1-progress').innerText = `${st1Data.step} / ${st1Data.totalCrises}`;
+            playSound('warning');
+        }
+
+        function st1Act(action) {
+            playSound('click');
+            if (action === st1Data.targetAction) {
+                playSound('success');
+                st1Data.temp = 22;
+                st1Data.humidity = 50;
+                st1Data.light = 'normal';
+                st1Data.step++;
+                document.getElementById('st1-progress').innerText = `${st1Data.step} / ${st1Data.totalCrises}`;
+                document.getElementById('weather-alert-text').innerText = '✅ 환경 원격 복구 완료! 다음 센서 알림 대기 중...';
+                
+                setTimeout(nextSt1Crisis, 800);
+            } else {
+                playSound('warning');
+                showModal('⚠️ 센서 제어 오류', '스마트팜 모니터링 수치를 확인하고 적절한 제어장치를 가동하세요!', 'fa-solid fa-triangle-exclamation text-amber-500');
+            }
+        }
+
+        function renderStage1Canvas() {
+            const ctx = st1Data.ctx;
+            const w = st1Data.canvas.width;
+            const h = st1Data.canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            let bgGrad = ctx.createLinearGradient(0, 0, 0, h);
+            if (st1Data.light === 'dark') {
+                bgGrad.addColorStop(0, '#1e293b');
+                bgGrad.addColorStop(1, '#334155');
+            } else if (st1Data.temp > 30) {
+                bgGrad.addColorStop(0, '#fca5a5');
+                bgGrad.addColorStop(1, '#fef08a');
+            } else if (st1Data.temp < 10) {
+                bgGrad.addColorStop(0, '#bae6fd');
+                bgGrad.addColorStop(1, '#e0f2fe');
+            } else {
+                bgGrad.addColorStop(0, '#bae6fd');
+                bgGrad.addColorStop(1, '#dcfce7');
+            }
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.moveTo(w * 0.1, h * 0.35); ctx.lineTo(w * 0.5, h * 0.1); ctx.lineTo(w * 0.9, h * 0.35);
+            ctx.moveTo(w * 0.5, h * 0.1); ctx.lineTo(w * 0.5, h * 0.85);
+            ctx.moveTo(w * 0.1, h * 0.35); ctx.lineTo(w * 0.1, h * 0.85);
+            ctx.moveTo(w * 0.9, h * 0.35); ctx.lineTo(w * 0.9, h * 0.85);
+            ctx.stroke();
+
+            ctx.fillStyle = '#854d0e';
+            ctx.fillRect(0, h * 0.72, w, h * 0.28);
+            ctx.fillStyle = '#a16207';
+            ctx.fillRect(0, h * 0.72, w, h * 0.04);
+
+            const cropXPositions = [w * 0.22, w * 0.5, w * 0.78];
+            const cropTypes = ['strawberry', 'tomato', 'pepper'];
+
+            cropXPositions.forEach((cx, idx) => {
+                ctx.fillStyle = '#542d0c';
+                ctx.beginPath();
+                ctx.ellipse(cx, h * 0.75, 45, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#22c55e';
+                ctx.lineWidth = 6;
+                ctx.beginPath();
+                ctx.moveTo(cx, h * 0.75);
+                ctx.quadraticCurveTo(cx - 10, h * 0.62, cx, h * 0.5);
+                ctx.stroke();
+
+                ctx.fillStyle = '#4ade80';
+                ctx.beginPath();
+                ctx.ellipse(cx - 16, h * 0.6, 15, 8, -0.4, 0, Math.PI * 2);
+                ctx.ellipse(cx + 16, h * 0.6, 15, 8, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+
+                const cropType = cropTypes[idx];
+                if (cropType === 'strawberry') {
+                    ctx.fillStyle = '#f43f5e';
+                    ctx.beginPath(); ctx.arc(cx, h * 0.52, 16, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(cx - 5, h * 0.48, 4, 0, Math.PI * 2); ctx.fill();
+                } else if (cropType === 'tomato') {
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath(); ctx.arc(cx, h * 0.48, 19, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(cx - 5, h * 0.44, 4, 0, Math.PI * 2); ctx.fill();
+                } else {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.beginPath(); ctx.arc(cx, h * 0.5, 17, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(cx - 4, h * 0.46, 4, 0, Math.PI * 2); ctx.fill();
+                }
+            });
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+            ctx.beginPath(); ctx.roundRect(15, 15, 225, 95, 14); ctx.fill();
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2.5; ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText(`🌡️ 온 도: ${st1Data.temp}°C ${st1Data.temp > 30 ? '🔥[고온]' : st1Data.temp < 10 ? '❄️[저온]' : '(정상)'}`, 25, 40);
+            ctx.fillText(`💧 습 도: ${st1Data.humidity}% ${st1Data.humidity > 60 ? '🌧️[습함]' : '(정상)'}`, 25, 65);
+            ctx.fillText(`☀️ 일조량: ${st1Data.light === 'normal' ? '적정 (양호)' : '☁️[부족!]'}` , 25, 90);
+
+            st1Data.animId = requestAnimationFrame(renderStage1Canvas);
+        }
+
+        // STAGE 2: Precision Drone Scan (8 Zones Grid Concept)
+        let st2Data = {
+            phase: 1,
+            completedCount: 0,
+            selectedPatch: null,
+            patches: [],
+            appliedActions: new Set(),
+            canvas: null,
+            ctx: null,
+            animId: null
+        };
+
+        function initStage2() {
+            st2Data.phase = 1;
+            st2Data.completedCount = 0;
+            st2Data.canvas = document.getElementById('canvas-stage2');
+            st2Data.ctx = st2Data.canvas.getContext('2d');
+
+            const rect = st2Data.canvas.parentElement.getBoundingClientRect();
+            st2Data.canvas.width = rect.width;
+            st2Data.canvas.height = rect.height;
+
+            setupSt2Phase(1);
+
+            if (st2Data.animId) cancelAnimationFrame(st2Data.animId);
+            renderStage2Canvas();
+        }
+
+        function setupSt2Phase(phaseNum) {
+            st2Data.phase = phaseNum;
+            st2Data.completedCount = 0;
+            st2Data.selectedPatch = null;
+            st2Data.appliedActions.clear();
+            st2Data.patches = [];
+
+            const totalPatches = 8; // Exactly 8 Zones!
+
+            if (phaseNum === 1) {
+                document.getElementById('st2-phase-badge').innerText = 'STAGE 2 - PHASE 1 (8개 구역 단일 진단)';
+                document.getElementById('st2-subtitle').innerText = '1단계: 딸기, 벼, 당근 등 8개 구역 농장의 단일 문제(물, 비료, 양호)를 처방하세요.';
+                document.getElementById('btn-st2-submit').classList.add('hidden');
+            } else {
+                document.getElementById('st2-phase-badge').innerText = 'STAGE 2 - PHASE 2 (8개 구역 복합 처방)';
+                document.getElementById('st2-subtitle').innerText = '2단계: 8개 구역 농장의 복합적 상태입니다! 2개 이상 처방 선택 후 [전송]을 클릭하세요.';
+                document.getElementById('btn-st2-submit').classList.remove('hidden');
+            }
+
+            document.getElementById('st2-progress').innerText = `0 / ${totalPatches}`;
+
+            for (let i = 0; i < totalPatches; i++) {
+                let requiredActions = [];
+                let label = '';
+                const concept = ST2_FARM_CONCEPTS[i];
+
+                if (phaseNum === 1) {
+                    const rand = i % 3;
+                    if (rand === 0) { requiredActions = ['water']; label = '💧 수분 부족 경고 (물 필요)'; }
+                    else if (rand === 1) { requiredActions = ['fertilizer']; label = '🧪 영양 결핍 경고 (비료 필요)'; }
+                    else { requiredActions = ['none']; label = '✨ 최적 생장 상태 (정상)'; }
+                } else {
+                    const rand = i % 4;
+                    if (rand === 0) { requiredActions = ['water', 'fertilizer']; label = '⚠️ 수분 부족 + 영양 결핍 (2개)'; }
+                    else if (rand === 1) { requiredActions = ['water', 'pest']; label = '⚠️ 가뭄 + 해충 발생 (2개)'; }
+                    else if (rand === 2) { requiredActions = ['fertilizer', 'pest']; label = '⚠️ 영양 결핍 + 병충해 (2개)'; }
+                    else { requiredActions = ['water', 'fertilizer', 'pest']; label = '🚨 토양 악화 (물+비료+방제 3개)'; }
+                }
+
+                st2Data.patches.push({
+                    id: i,
+                    concept: concept,
+                    required: requiredActions,
+                    label: label,
+                    done: false
+                });
+            }
+
+            st2Data.canvas.onclick = (e) => {
+                const rect = st2Data.canvas.getBoundingClientRect();
+                const mx = e.clientX - rect.left;
+                const my = e.clientY - rect.top;
+
+                const cols = 4;
+                const rows = 2;
+                const cellW = st2Data.canvas.width / cols;
+                const cellH = st2Data.canvas.height / rows;
+
+                const c = Math.floor(mx / cellW);
+                const r = Math.floor(my / cellH);
+                const idx = r * cols + c;
+
+                if (idx >= 0 && idx < st2Data.patches.length) {
+                    selectSt2Patch(idx);
+                }
+            };
+        }
+
+        function selectSt2Patch(index) {
+            playSound('click');
+            const patch = st2Data.patches[index];
+            if (patch.done) return;
+
+            st2Data.selectedPatch = index;
+            st2Data.appliedActions.clear();
+            updateSt2ActionCheckmarks();
+
+            document.getElementById('btn-st2-water').disabled = false;
+            document.getElementById('btn-st2-fertilizer').disabled = false;
+            document.getElementById('btn-st2-pest').disabled = false;
+            document.getElementById('btn-st2-pass').disabled = false;
+            if (st2Data.phase === 2) document.getElementById('btn-st2-submit').disabled = false;
+
+            document.getElementById('st2-target-info').innerHTML = `
+                <div class="font-bold text-sky-300">🔍 [${patch.concept.icon} ${patch.concept.name}] 정밀 스캔 (${index + 1}구역)</div>
+                <div class="text-slate-100 mt-1 font-bold">상태: <strong>${patch.label}</strong></div>
+            `;
+        }
+
+        function applySt2Action(action) {
+            if (st2Data.selectedPatch === null) return;
+            playSound('click');
+
+            if (st2Data.phase === 1) {
+                const patch = st2Data.patches[st2Data.selectedPatch];
+                if (patch.required.includes(action) && patch.required.length === 1) {
+                    playSound('success');
+                    patch.done = true;
+                    st2Data.completedCount++;
+                    finishSt2PatchSuccess();
+                } else {
+                    playSound('warning');
+                    gameState.ecoScore = Math.max(50, gameState.ecoScore - 10);
+                    updateHUD();
+                    showModal('⚠️ 오진단 경고', `${patch.concept.name}의 스캔 상태를 확인하고 올바른 처방만 실행하세요!`, 'fa-solid fa-triangle-exclamation text-amber-500');
+                }
+            } else {
+                if (action === 'none') {
+                    st2Data.appliedActions.clear();
+                    st2Data.appliedActions.add('none');
+                } else {
+                    st2Data.appliedActions.delete('none');
+                    if (st2Data.appliedActions.has(action)) st2Data.appliedActions.delete(action);
+                    else st2Data.appliedActions.add(action);
+                }
+                updateSt2ActionCheckmarks();
+            }
+        }
+
+        function updateSt2ActionCheckmarks() {
+            document.getElementById('st2-check-water').className = st2Data.appliedActions.has('water') ? 'text-xs text-sky-200 font-bold block' : 'hidden';
+            document.getElementById('st2-check-fertilizer').className = st2Data.appliedActions.has('fertilizer') ? 'text-xs text-emerald-200 font-bold block' : 'hidden';
+            document.getElementById('st2-check-pest').className = st2Data.appliedActions.has('pest') ? 'text-xs text-purple-200 font-bold block' : 'hidden';
+        }
+
+        function submitSt2Patch() {
+            if (st2Data.selectedPatch === null || st2Data.phase !== 2) return;
+            const patch = st2Data.patches[st2Data.selectedPatch];
+
+            const reqSet = new Set(patch.required);
+            const isMatch = reqSet.size === st2Data.appliedActions.size && [...reqSet].every(x => st2Data.appliedActions.has(x));
+
+            if (isMatch) {
+                playSound('success');
+                patch.done = true;
+                st2Data.completedCount++;
+                finishSt2PatchSuccess();
+            } else {
+                playSound('warning');
+                gameState.ecoScore = Math.max(50, gameState.ecoScore - 10);
+                updateHUD();
+                showModal('⚠️ 복합 처방 오류', `${patch.concept.name}의 2개 이상 원인을 모두 해결할 수 있는 처방을 선택하세요!`, 'fa-solid fa-triangle-exclamation text-amber-500');
+            }
+        }
+
+        function finishSt2PatchSuccess() {
+            const totalPatches = st2Data.patches.length;
+            document.getElementById('st2-progress').innerText = `${st2Data.completedCount} / ${totalPatches}`;
+
+            document.getElementById('btn-st2-water').disabled = true;
+            document.getElementById('btn-st2-fertilizer').disabled = true;
+            document.getElementById('btn-st2-pest').disabled = true;
+            document.getElementById('btn-st2-pass').disabled = true;
+            document.getElementById('btn-st2-submit').disabled = true;
+            st2Data.appliedActions.clear();
+            updateSt2ActionCheckmarks();
+
+            st2Data.selectedPatch = null;
+            document.getElementById('st2-target-info').innerHTML = `<p class="text-slate-400 italic">구역 처방 완수! 다음 농장 구역을 클릭하세요.</p>`;
+
+            if (st2Data.completedCount >= totalPatches) {
+                if (st2Data.phase === 1) {
+                    showModal('🎉 Phase 1 완수!', '8개 농장의 단일 정밀 진단을 마쳤습니다. 2개 이상 복합 처방이 필요한 Phase 2로 진입합니다!', 'fa-solid fa-layer-group text-sky-500', () => {
+                        setupSt2Phase(2);
+                    });
+                } else {
+                    gameState.laborSaved += 30;
+                    updateHUD();
+                    showModal('🎉 Stage 2 완전 완수!', '8개 맞춤형 농장 처방으로 작물 생장 환경을 완벽히 지켰습니다!', 'fa-solid fa-drone text-sky-500', () => {
+                        switchView('view-stage3');
+                        initStage3();
+                    });
+                }
+            }
+        }
+
+        function renderStage2Canvas() {
+            const ctx = st2Data.ctx;
+            const w = st2Data.canvas.width;
+            const h = st2Data.canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            const cols = 4;
+            const rows = 2;
+            const cellW = w / cols;
+            const cellH = h / rows;
+
+            st2Data.patches.forEach((patch, idx) => {
+                const c = idx % cols;
+                const r = Math.floor(idx / cols);
+                const x = c * cellW;
+                const y = r * cellH;
+
+                const concept = patch.concept;
+
+                // Cute Farm Cell Background Color
+                if (patch.done) {
+                    ctx.fillStyle = '#1e293b'; // Done Darkened
+                } else if (st2Data.selectedPatch === idx) {
+                    ctx.fillStyle = concept.color; // Selected Vibrant Theme
+                } else {
+                    ctx.fillStyle = concept.color + 'dd'; // Theme Color Opacity
+                }
+
+                ctx.beginPath();
+                ctx.roundRect(x + 6, y + 6, cellW - 12, cellH - 12, 14);
+                ctx.fill();
+
+                // Cell Border
+                ctx.strokeStyle = st2Data.selectedPatch === idx ? '#fbbf24' : concept.strokeColor;
+                ctx.lineWidth = st2Data.selectedPatch === idx ? 4 : 2;
+                ctx.stroke();
+
+                // Cute Farm Emoji Icon
+                ctx.font = '26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(concept.icon, x + cellW / 2, y + cellH * 0.45);
+
+                // Concept Name
+                ctx.fillStyle = patch.done ? '#94a3b8' : concept.textColor;
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText(concept.name, x + cellW / 2, y + cellH * 0.7);
+
+                // Status Indicator
+                ctx.font = 'bold 11px sans-serif';
+                if (patch.done) {
+                    ctx.fillStyle = '#4ade80';
+                    ctx.fillText('✅ 처방완료', x + cellW / 2, y + cellH - 10);
+                } else if (st2Data.selectedPatch === idx) {
+                    ctx.fillStyle = '#0284c7';
+                    ctx.fillText('🔍 스캔중', x + cellW / 2, y + cellH - 10);
+                } else {
+                    ctx.fillStyle = '#475569';
+                    ctx.fillText(`${idx + 1}구역`, x + cellW / 2, y + cellH - 10);
+                }
+            });
+
+            st2Data.animId = requestAnimationFrame(renderStage2Canvas);
+        }
+
+        // STAGE 3: Canvas Joystick Flight Defense (Timed Mode)
+        let st3Data = {
+            droneX: 50,
+            droneY: 45,
+            moveDx: 0,
+            moveDy: 0,
+            score: 0,
+            timeLeft: 30, // 30초 제한시간
+            timerInterval: null,
+            isGameOver: false,
+            threats: [],
+            canvas: null,
+            ctx: null,
+            animId: null,
+            keysPressed: {},
+            pulseActive: false,
+            pulseRadius: 0
+        };
+
+        function initStage3() {
+            st3Data.droneX = 50;
+            st3Data.droneY = 45;
+            st3Data.score = 0;
+            st3Data.timeLeft = 30;
+            st3Data.isGameOver = false;
+            st3Data.threats = [];
+
+            document.getElementById('st3-score').innerText = `0점`;
+            document.getElementById('st3-timer').innerText = `30초`;
+
+            st3Data.canvas = document.getElementById('canvas-stage3');
+            st3Data.ctx = st3Data.canvas.getContext('2d');
+
+            const rect = st3Data.canvas.parentElement.getBoundingClientRect();
+            st3Data.canvas.width = rect.width;
+            st3Data.canvas.height = rect.height;
+
+            initJoystick();
+            initKeyboardControls();
+
+            // 타이머 시작
+            if (st3Data.timerInterval) clearInterval(st3Data.timerInterval);
+            st3Data.timerInterval = setInterval(() => {
+                st3Data.timeLeft--;
+                document.getElementById('st3-timer').innerText = `${st3Data.timeLeft}초`;
+
+                if (st3Data.timeLeft <= 0) {
+                    clearInterval(st3Data.timerInterval);
+                    finishStage3();
+                }
+            }, 1000);
+
+            if (st3Data.animId) cancelAnimationFrame(st3Data.animId);
+            st3Data.animId = requestAnimationFrame(gameLoopStage3Canvas);
+        }
+
+        function initJoystick() {
+            const container = document.getElementById('joystick-container');
+            const stick = document.getElementById('joystick-stick');
+            let isDragging = false;
+            let centerPos = { x: 0, y: 0 };
+
+            function handleStart(e) {
+                isDragging = true;
+                const rect = container.getBoundingClientRect();
+                centerPos = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+                handleMove(e);
+            }
+
+            function handleMove(e) {
+                if (!isDragging) return;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                let dx = clientX - centerPos.x;
+                let dy = clientY - centerPos.y;
+                const dist = Math.hypot(dx, dy);
+                const maxDist = 36;
+
+                if (dist > maxDist) {
+                    dx = (dx / dist) * maxDist;
+                    dy = (dy / dist) * maxDist;
+                }
+
+                stick.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+                st3Data.moveDx = dx / maxDist;
+                st3Data.moveDy = dy / maxDist;
+            }
+
+            function handleEnd() {
+                isDragging = false;
+                stick.style.transform = 'translate(-50%, -50%)';
+                st3Data.moveDx = 0;
+                st3Data.moveDy = 0;
+            }
+
+            container.onmousedown = handleStart;
+            window.onmousemove = handleMove;
+            window.onmouseup = handleEnd;
+            container.ontouchstart = handleStart;
+            window.ontouchmove = handleMove;
+            window.ontouchend = handleEnd;
+        }
+
+        function initKeyboardControls() {
+            window.onkeydown = (e) => {
+                st3Data.keysPressed[e.key.toLowerCase()] = true;
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    triggerPulseAction();
+                }
+            };
+            window.onkeyup = (e) => {
+                st3Data.keysPressed[e.key.toLowerCase()] = false;
+            };
+        }
+
+        function triggerPulseAction() {
+            if (st3Data.pulseActive || st3Data.isGameOver) return;
+            st3Data.pulseActive = true;
+            st3Data.pulseRadius = 10;
+            playSound('pulse');
+
+            st3Data.threats.forEach((t) => {
+                if (t.type === 'pest' && !t.destroyed) {
+                    const dist = Math.hypot(st3Data.droneX - t.x, st3Data.droneY - t.y);
+                    if (dist < 22) {
+                        t.destroyed = true;
+                        st3Data.score++;
+                        playSound('success');
+                    }
+                }
+            });
+        }
+
+        function finishStage3() {
+            st3Data.isGameOver = true;
+            cancelAnimationFrame(st3Data.animId);
+            gameState.laborSaved += 25;
+            updateHUD();
+
+            showModal('⏰ 시간 종료!', `제한시간이 완료되었습니다!\n총 ${st3Data.score}개의 우박과 해충을 차단했습니다 (${st3Data.score}점)`, 'fa-solid fa-trophy text-amber-500', () => {
+                showResult();
+            });
+        }
+
+        function gameLoopStage3Canvas() {
+            if (st3Data.isGameOver) return;
+
+            const ctx = st3Data.ctx;
+            const w = st3Data.canvas.width;
+            const h = st3Data.canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            let skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+            skyGrad.addColorStop(0, '#0f172a');
+            skyGrad.addColorStop(0.6, '#0284c7');
+            skyGrad.addColorStop(1, '#dcfce7');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(w * 0.2, h + 100, h * 0.9, 0, Math.PI * 2);
+            ctx.arc(w * 0.8, h + 120, h * 0.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#15803d';
+            ctx.fillRect(0, h - 40, w, 40);
+
+            let dx = st3Data.moveDx;
+            let dy = st3Data.moveDy;
+
+            if (st3Data.keysPressed['w'] || st3Data.keysPressed['arrowup']) dy = -1;
+            if (st3Data.keysPressed['s'] || st3Data.keysPressed['arrowdown']) dy = 1;
+            if (st3Data.keysPressed['a'] || st3Data.keysPressed['arrowleft']) dx = -1;
+            if (st3Data.keysPressed['d'] || st3Data.keysPressed['arrowright']) dx = 1;
+
+            const droneSpeed = 1.4;
+            st3Data.droneX = Math.max(5, Math.min(95, st3Data.droneX + dx * droneSpeed));
+            st3Data.droneY = Math.max(10, Math.min(78, st3Data.droneY + dy * droneSpeed));
+
+            const dronePx = (st3Data.droneX / 100) * w;
+            const dronePy = (st3Data.droneY / 100) * h;
+
+            // 해충과 우박을 시간 끊김 없이 지속적으로 생성 (최대 개수 및 생성 확률 증가)
+            if (Math.random() < 0.12 && st3Data.threats.length < 12) {
+                const isHail = Math.random() < 0.6;
+                st3Data.threats.push({
+                    type: isHail ? 'hail' : 'pest',
+                    x: Math.random() * 80 + 10,
+                    y: isHail ? 5 : Math.random() * 30 + 35,
+                    speedY: isHail ? (Math.random() * 0.4 + 0.4) : (Math.random() * 0.2 - 0.1),
+                    speedX: isHail ? 0 : (Math.random() * 0.3 - 0.15),
+                    destroyed: false
+                });
+            }
+
+            st3Data.threats.forEach((t) => {
+                if (t.destroyed) return;
+
+                t.x += t.speedX;
+                t.y += t.speedY;
+
+                const tx = (t.x / 100) * w;
+                const ty = (t.y / 100) * h;
+
+                if (t.type === 'hail') {
+                    const dist = Math.hypot(st3Data.droneX - t.x, st3Data.droneY - t.y);
+                    if (dist < 9) {
+                        t.destroyed = true;
+                        st3Data.score++;
+                        playSound('block');
+                    } else if (t.y >= 80) {
+                        t.destroyed = true;
+                        gameState.cropQuality = Math.max(50, gameState.cropQuality - 2);
+                        updateHUD();
+                        playSound('warning');
+                    }
+                }
+
+                if (!t.destroyed) {
+                    if (t.type === 'hail') {
+                        ctx.fillStyle = '#7dd3fc';
+                        ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath(); ctx.arc(tx - 3, ty - 3, 3, 0, Math.PI * 2); ctx.fill();
+                    } else {
+                        ctx.fillStyle = '#ef4444';
+                        ctx.beginPath(); ctx.arc(tx, ty, 11, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = '11px sans-serif';
+                        ctx.fillText('🐛', tx - 7, ty + 4);
+                    }
+                }
+            });
+
+            st3Data.threats = st3Data.threats.filter(t => !t.destroyed && t.y < 88);
+
+            if (st3Data.pulseActive) {
+                ctx.strokeStyle = '#4ade80';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(dronePx, dronePy, st3Data.pulseRadius, 0, Math.PI * 2);
+                ctx.stroke();
+
+                st3Data.pulseRadius += 5;
+                if (st3Data.pulseRadius > 65) {
+                    st3Data.pulseActive = false;
+                }
+            }
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(dronePx, dronePy, 24, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.fill();
+
+            ctx.fillStyle = '#0284c7';
+            ctx.beginPath();
+            ctx.arc(dronePx, dronePy, 14, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 11px monospace';
+            ctx.fillText('AI', dronePx - 6, dronePy + 4);
+
+            document.getElementById('st3-score').innerText = `${st3Data.score}점`;
+
+            st3Data.animId = requestAnimationFrame(gameLoopStage3Canvas);
+        }
+
+        function showResult() {
+            switchView('view-result');
+            document.getElementById('res-labor').innerText = `${gameState.laborSaved}% 절감`;
+            document.getElementById('res-resource').innerText = `45% 절약 (8개 농장 정밀 처방)`;
+            document.getElementById('res-quality').innerText = `S등급 (품질 ${gameState.cropQuality}%)`;
+            document.getElementById('res-eco').innerText = `${st3Data.score}점`;
+
+            // 방어 점수에 따른 등급 표시
+            let grade = 'S+';
+            if (st3Data.score < 50) grade = 'B';
+            else if (st3Data.score < 80) grade = 'A';
+            else if (st3Data.score < 100) grade = 'S';
+            document.getElementById('res-grade').innerText = `최고 등급: ${grade}`;
+
+            playSound('success');
+        }
+
+        function restartGame() {
+            if (st1Data.animId) cancelAnimationFrame(st1Data.animId);
+            if (st2Data.animId) cancelAnimationFrame(st2Data.animId);
+            if (st3Data.animId) cancelAnimationFrame(st3Data.animId);
+            if (st3Data.timerInterval) clearInterval(st3Data.timerInterval);
+            playSound('click');
+            switchView('view-start');
+        }
+    </script>
+</body>
+</html>
